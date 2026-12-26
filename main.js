@@ -442,7 +442,7 @@ class CompanionSettings extends PluginSettingTab {
         await plugin.saveSettings();
       }));
     new Setting(containerEl).setName("移除图片引用后清理文件")
-      .setDesc("笔记保存约 3 秒后检查。仅处理图片保存目录，其他笔记仍有引用时保留，删除目标为笔记库 .trash。删除笔记时也检查其图片。")
+      .setDesc("编辑笔记或画布移除引用后，约 3 秒检查一次。仅将图片目录中失去引用的图片移至 .trash。移动、重命名或删除整篇笔记时保留附件。")
       .addToggle(toggle => toggle.setValue(settings.cleanupImages).onChange(async value => {
         settings.cleanupImages = value;
         await plugin.saveSettings();

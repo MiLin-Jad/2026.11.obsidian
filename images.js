@@ -12,49 +12,53 @@ class ImageManager {
     this.timers = new Map();
     this.pendingCleanup = new Set();
     this.revision = 0;
+    this.generation = 0;
     this.ready = false;
     this.stopped = false;
   }
 
   start() {
     const { plugin, app } = this;
-    for (const event of ["create", "modify", "delete", "rename"]) {
-      plugin.registerEvent(app.vault.on(event, file => {
-        if (this.isSource(file)) this.revision++;
+    // 文件夹移动可能拆成多次删除和创建。旧路径的快照不能作为删除附件的依据。
+    for (const event of ["create", "delete", "rename"]) {
+      plugin.registerEvent(app.vault.on(event, (file, oldPath) => {
+        if (!(file instanceof TFile) || this.isSource(file) ||
+            (event === "rename" && (isImage(file.path) || this.snapshots.has(oldPath)))) {
+          this.resetAfterMove();
+        }
       }));
     }
+    plugin.registerEvent(app.vault.on("modify", file => {
+      if (!this.isSource(file)) return;
+      this.revision++;
+      this.schedule(file);
+    }));
     plugin.registerEvent(app.workspace.on("editor-paste", (event, editor, view) => {
       this.onPaste(event, editor, view);
     }));
     // Canvas 画布粘贴不触发 editor-paste，必须在原生 Canvas 处理前接入。
     plugin.registerDomEvent(document, "paste", event => this.onCanvasPaste(event), true);
-    plugin.registerEvent(app.vault.on("modify", file => this.schedule(file)));
-    plugin.registerEvent(app.vault.on("create", file => this.schedule(file)));
-    plugin.registerEvent(app.vault.on("delete", file => {
-      if (!(file instanceof TFile) || !this.ready) return;
-      plugin.enqueue(async () => {
-        const previous = this.snapshots.get(file.path);
-        this.snapshots.delete(file.path);
-        if (previous && plugin.settings.cleanupImages) await this.cleanup(previous);
-      });
-    }));
-    plugin.registerEvent(app.vault.on("rename", (file, oldPath) => {
-      const previous = this.snapshots.get(oldPath);
-      this.snapshots.delete(oldPath);
-      if (previous) this.snapshots.set(file.path, previous);
-      // 图片移动后重新建立基线，移动本身不应触发附件清理。
-      if (file instanceof TFile && isImage(file.path)) {
-        plugin.enqueue(() => this.initialize());
-      } else {
-        this.schedule(file);
-      }
-    }));
     app.workspace.onLayoutReady(() => plugin.enqueue(() => this.initialize()));
     plugin.register(() => {
       this.stopped = true;
       for (const timer of this.timers.values()) window.clearTimeout(timer);
       this.timers.clear();
     });
+  }
+
+  resetAfterMove() {
+    this.generation++;
+    this.ready = false;
+    this.pendingCleanup.clear();
+    for (const timer of this.timers.values()) window.clearTimeout(timer);
+    this.timers.clear();
+    const generation = this.generation;
+    this.timers.set("@rescan", window.setTimeout(() => {
+      this.timers.delete("@rescan");
+      this.plugin.enqueue(() => {
+        if (generation === this.generation) return this.initialize();
+      });
+    }, 3000));
   }
 
   isSource(file) {
@@ -112,6 +116,7 @@ class ImageManager {
   }
 
   async initialize() {
+    const generation = this.generation;
     this.ready = false;
     this.snapshots.clear();
     const index = this.imageIndex();
@@ -123,19 +128,21 @@ class ImageManager {
         // 无法解析的 Canvas 不作为清理来源，完整扫描时仍会阻止删除。
       }
     }
-    this.ready = true;
+    this.ready = generation === this.generation;
   }
 
   schedule(file) {
     if (!this.ready || !this.isSource(file)) return;
+    const generation = this.generation;
     const path = file.path;
     window.clearTimeout(this.timers.get(path));
     this.timers.set(path, window.setTimeout(() => {
       this.timers.delete(path);
       this.plugin.enqueue(async () => {
         const current = this.app.vault.getAbstractFileByPath(path);
-        if (!(current instanceof TFile)) return;
+        if (generation !== this.generation || current !== file) return;
         const references = await this.references(current);
+        if (generation !== this.generation) return;
         const previous = this.snapshots.get(path) || new Set();
         this.snapshots.set(path, references);
         if (this.plugin.settings.cleanupImages) {
@@ -150,6 +157,7 @@ class ImageManager {
     const folder = this.plugin.settings.imageFolder;
     const eligible = [...candidates].filter(path => isWithin(path, folder) && isImage(path));
     if (!eligible.length) return;
+    const generation = this.generation;
     const revision = this.revision;
     const index = this.imageIndex();
     const referenced = new Set();
@@ -160,6 +168,7 @@ class ImageManager {
     let count = 0;
     for (const path of eligible) {
       if (this.stopped || !this.plugin.settings.cleanupImages) return;
+      if (generation !== this.generation) return;
       if (revision !== this.revision) {
         this.retryCleanup(eligible);
         return;
@@ -189,6 +198,7 @@ class ImageManager {
   }
 
   retryCleanup(paths) {
+    const generation = this.generation;
     for (const path of paths) this.pendingCleanup.add(path);
     const key = "@cleanup";
     window.clearTimeout(this.timers.get(key));
@@ -196,7 +206,9 @@ class ImageManager {
       this.timers.delete(key);
       const candidates = new Set(this.pendingCleanup);
       this.pendingCleanup.clear();
-      this.plugin.enqueue(() => this.cleanup(candidates));
+      this.plugin.enqueue(() => {
+        if (generation === this.generation) return this.cleanup(candidates);
+      });
     }, 3000));
   }
 

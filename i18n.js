@@ -61,7 +61,7 @@ const ENGLISH = {
   "粘贴图片自动命名": "Automatically name pasted images",
   "处理剪贴板中的图片文件，保留原始格式。": "Process clipboard images and preserve their original format.",
   "移除图片引用后清理文件": "Clean up images after removing references",
-  "笔记保存约 3 秒后检查。仅处理图片保存目录，其他笔记仍有引用时保留，删除目标为笔记库 .trash。删除笔记时也检查其图片。": "Check about 3 seconds after saving. Clean up images in the image folder if no other note references them. Images go to the vault's .trash. Deleting a note also checks its images.",
+  "编辑笔记或画布移除引用后，约 3 秒检查一次。仅将图片目录中失去引用的图片移至 .trash。移动、重命名或删除整篇笔记时保留附件。": "About 3 seconds after an edit removes a reference, move unreferenced images from the image folder to .trash. Moving, renaming or deleting notes keeps their attachments.",
   "左侧图片列表": "Images in the file explorer",
   "全部显示": "Show all",
   "隐藏目录下的图片文件": "Hide image files in the folder",

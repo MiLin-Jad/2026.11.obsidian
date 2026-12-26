@@ -189,7 +189,7 @@ test("正文移除图片和画布删除图片卡片，经保存事件触发附�
   }
 });
 
-test("删除整篇笔记或画布会清理独占图片，并保留其他笔记引用的图片", async () => {
+test("删除整篇笔记或画布保留独占和共享图片，允许新路径延迟出现", async () => {
   for (const extension of ["md", "canvas"]) {
     const owned = "附件/图片/测试-01.png";
     const shared = "附件/图片/测试-02.png";
@@ -215,9 +215,64 @@ test("删除整篇笔记或画布会清理独占图片，并保留其他笔记�
     await manager.initialize();
     await f.plugin.app.vault.trash(file, false);
     await f.plugin.queue;
-    assert.deepEqual(f.trashed, [path, owned]);
+    assert.deepEqual(f.trashed, [path]);
+    assert.ok(f.files.has(owned));
     assert.ok(f.files.has(shared));
+    await manager.initialize(); // 模拟新路径出现前已完成一次重扫
+    const moved = "新目录/" + path;
+    await f.plugin.app.vault.create(moved, extension === "md" ? text : JSON.stringify({ nodes }));
+    await manager.initialize();
+    assert.ok(manager.snapshots.get(moved).has(owned));
+    for (const timer of manager.timers.values()) clearTimeout(timer);
   }
+});
+
+test("文件夹改名取消旧路径定时任务和清理重试，重扫后正常解析新路径", async () => {
+  const image = "附件/图片/图.png";
+  const before = "旧/项目.md";
+  const after = "新/项目.md";
+  const text = "储存 ![[图.png|220]]";
+  const f = fixture({ [before]: text, [image]: "bytes" });
+  const manager = new ImageManager(f.plugin);
+  manager.start();
+  await manager.initialize();
+  const vault = f.plugin.app.vault;
+  const file = f.files.get(before);
+  await vault.modify(file, "");
+  manager.retryCleanup([image]);
+  vault.emit("rename", { path: "新" }, "旧");
+  assert.equal(manager.ready, false);
+  assert.equal(manager.pendingCleanup.size, 0);
+  assert.deepEqual([...manager.timers.keys()], ["@rescan"]);
+  f.files.delete(before);
+  f.content.delete(before);
+  file.path = after;
+  f.files.set(after, file);
+  f.content.set(after, text);
+  vault.emit("rename", file, before);
+  await new Promise(resolve => setTimeout(resolve, 3100));
+  await f.plugin.queue;
+  assert.ok(manager.ready);
+  assert.ok(manager.snapshots.get(after).has(image));
+  assert.ok(!manager.snapshots.has(before));
+  assert.deepEqual(f.trashed, []);
+});
+
+test("扫描途中移动文件夹，取消本轮清理且不重试旧候选", async () => {
+  const image = "附件/图片/图.png";
+  const f = fixture({ "项目.md": "", [image]: "bytes" });
+  const manager = new ImageManager(f.plugin);
+  manager.start();
+  await manager.initialize();
+  const vault = f.plugin.app.vault;
+  vault.read = async () => {
+    vault.emit("delete", { path: "原目录" });
+    return "";
+  };
+  await manager.cleanup(new Set([image]));
+  assert.deepEqual(f.trashed, []);
+  assert.equal(manager.pendingCleanup.size, 0);
+  for (const timer of manager.timers.values()) clearTimeout(timer);
 });
 
 test("Canvas 原生粘贴入口保存命名图片，再以真实路径创建卡片", async () => {
