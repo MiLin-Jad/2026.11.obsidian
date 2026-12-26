@@ -69,4 +69,4 @@
 .nc-map-image-frame { fill: var(--background-primary); stroke: var(--background-modifier-border); stroke-width: 2; }
 .nc-map-image { pointer-events: none; }
 .nc-map-root { fill: var(--interactive-accent); }
-.nc-map-node:has(.nc-map-root) .nc-map-label { fill: var(--text-on-accent); }
+.nc-map-node[data-node-id="0"] .nc-map-label { fill: var(--text-on-accent); }

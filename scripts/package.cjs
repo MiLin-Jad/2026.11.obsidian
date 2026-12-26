@@ -13,12 +13,16 @@ assert.equal(manifest.name, manifest.name.trim(), "插件名称不能包含首�
 assert.equal(manifest.version, packageInfo.version, "清单和工程版本必须一致");
 assert.equal(versions[manifest.version], manifest.minAppVersion, "版本兼容表需要包含当前版本");
 assert.ok(manifest.description.length <= 250 && manifest.description.endsWith("."), "社区描述应不超过 250 个字符，并以英文句号结尾");
-const license = fs.readFileSync(path.join(root, "LICENSE"), "utf8");
+// Keep release assets identical across Windows and Unix checkouts.
+function readSource(name) {
+  return fs.readFileSync(path.join(root, name), "utf8").replace(/\r\n/g, "\n");
+}
+const license = readSource("LICENSE");
 const output = path.join(root, "dist", "note-companion");
 fs.mkdirSync(output, { recursive: true });
 // 生成单一 CommonJS 入口，适配桌面和移动端 Obsidian 的插件加载器。
 const modules = ["i18n", "core", "images", "assistant", "mindmap-content", "mindmap", "main"].map(name => {
-  const source = fs.readFileSync(path.join(root, name + ".js"), "utf8");
+  const source = readSource(name + ".js");
   return `${JSON.stringify("./" + name)}: function(module, exports, require) {\n${source}\n}`;
 });
 const bundle = `/*\n${license.replace(/\*\//g, "* /")}\n*/\n"use strict";
@@ -46,7 +50,7 @@ vm.runInNewContext(bundle, {
 assert.equal(typeof entry.exports.prototype.onload, "function", "安装包需要导出 Obsidian 插件类");
 fs.writeFileSync(path.join(output, "main.js"), bundle, "utf8");
 for (const name of ["manifest.json", "styles.css"]) {
-  fs.copyFileSync(path.join(root, name), path.join(output, name));
+  fs.writeFileSync(path.join(output, name), readSource(name), "utf8");
 }
 // 只清理此脚本前一版生成的已知模块文件。
 for (const name of ["core.js", "images.js", "assistant.js"]) {

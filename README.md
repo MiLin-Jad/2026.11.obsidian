@@ -1,10 +1,28 @@
 # Note Journal Companion（笔记伴侣）
 
+Note Journal Companion manages pasted images, turns Markdown notes into editable mind maps, and keeps a journal for an optional AI assistant. The interface supports English and Chinese.
+
+## Installation
+
+1. Open **Settings → Community plugins → Browse** in Obsidian.
+2. Search for **Note Journal Companion**, select **Install**, then **Enable**.
+3. Open the plugin settings to choose your language and image folder.
+
+For manual installation, download `main.js`, `manifest.json` and `styles.css` from the [latest release](https://github.com/MiLin-Jad/2026.11.obsidian/releases/latest). Place all three files in `.obsidian/plugins/note-companion/` inside your vault, restart Obsidian and enable the plugin.
+
+## Usage
+
+- **Images** — Paste an image into a note or Canvas. The plugin names it after the destination file. Moving or deleting a note keeps its attachments. When cleanup is enabled, removing the last reference during editing moves the image to the vault’s `.trash` folder after about three seconds.
+- **Mind maps** — Open a Markdown note and click the branch icon. Double-click a node to edit it, then save to update the source note. Editing the root renames the note.
+- **Optional AI assistant** — Click the robot icon and configure a compatible Chat Completions endpoint. Select the notes you want to share before asking a question. The default scope is the whole vault. Questions send context to your configured endpoint. The API key is stored in plain text in the assistant folder’s configuration note.
+
+## 中文说明
+
 一个小型 Obsidian 插件，整合图片管理、文件后缀配色、可编辑的 Markdown 思维导图与日志式 AI 助手，支持中文和 English。
 
 ## 安装
 
-1. 从 [GitHub Releases](https://github.com/MiLin-Jad/obsidian-note-companion/releases/latest) 下载最新安装包，解压后将 `note-companion` 文件夹完整复制到笔记库的 `.obsidian/plugins/` 下。自行构建时使用 `dist/note-companion`。
+1. 在 Obsidian 设置的第三方插件市场搜索 **Note Journal Companion** 并安装。手动安装时，从 [GitHub Releases](https://github.com/MiLin-Jad/2026.11.obsidian/releases/latest) 下载下方列出的三个文件，放入笔记库的 `.obsidian/plugins/note-companion/`。
 2. 在 Obsidian 的设置 → 第三方插件中启用 **Note Journal Companion**。复制时 Obsidian 已打开，可重启后刷新插件列表。
 3. 点击窗口右上角、标签页下拉按钮旁的机器人图标，打开或收起右侧 AI 助手。
 4. 点击“接口配置”，在自动生成的 `90-附件/Ai助手/配置.md` 中填写接口地址、密钥和模型名称。
